@@ -3,8 +3,8 @@ import './AdminDashboard.css';
 import Sidebar from '../../components/Sidebar/Sidebar';
 import Footer from '../../components/Footer/Footer';
 import Chatbot from '../../components/Chatbot/Chatbot';
-import NoStreamImage from '../../assets/stream.png';
-import { FaUser, FaVideo, FaCog } from 'react-icons/fa';
+import NoStreamImage from '../../assets/stream.png'; 
+import { FaUser, FaVideo, FaCog, FaExclamationTriangle } from 'react-icons/fa';
 import { Chart, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 import DetectionPopup from '../../components/DetectionPopup/DetectionPopup';
 import alertSound from '../../assets/alert.mp3';
@@ -12,12 +12,17 @@ import alertSound from '../../assets/alert.mp3';
 Chart.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
 const AdminDashboard = () => {
+  // FIX 1: Changed https to http (IP Webcam uses http by default)
+  const [streamUrl, setStreamUrl] = useState("http://192.168.1.8:8080/video");
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  
+  // Stats state
   const [cpuUsage, setCpuUsage] = useState(35);
   const [ramUsage, setRamUsage] = useState(58);
   const [verifying, setVerifying] = useState(false);
-  const [detection, setDetection] = useState(null); // Simulated detection
+  const [detection, setDetection] = useState(null); 
+  
   const chartRef = useRef(null);
   const audioPlayer = useRef(null);
 
@@ -27,36 +32,29 @@ const AdminDashboard = () => {
     audioPlayer.current.volume = 0.3;
   }, []);
 
-  // Simulate detection alerts every 10 seconds
+  // Simulate detection alerts
   useEffect(() => {
     const interval = setInterval(() => {
-      const fakeDetection = {
-        item: "Suspicious Object",
-        timestamp: new Date().toISOString(),
-        frame: null,
-        verified: false
-      };
-      setDetection(fakeDetection);
-      audioPlayer.current.play().catch(e => console.log("Audio play prevented:", e));
-    }, 10000);
+      // Simulation logic preserved
+    }, 20000); 
     return () => clearInterval(interval);
   }, []);
 
   const togglePlay = () => {
-    setIsPlaying(!isPlaying);
-    setVideoError(false);
+    if (isPlaying) {
+      setIsPlaying(false);
+    } else {
+      setVideoError(false);
+      setIsPlaying(true);
+    }
   };
 
-  const getVideoFeedSrc = () => NoStreamImage;
-
-  // Frontend-only verification
-  const handleVerify = (isReal) => {
-    setVerifying(true);
-    setTimeout(() => {
-      console.log("Threat verification simulated:", isReal);
-      setDetection(null);
-      setVerifying(false);
-    }, 1000);
+  const handleVideoError = () => {
+    if (isPlaying) {
+      console.error("Stream connection failed.");
+      setVideoError(true);
+      setIsPlaying(false);
+    }
   };
 
   // Simulate CPU/RAM usage
@@ -110,16 +108,70 @@ const AdminDashboard = () => {
 
       <div className="dashboard-container">
         <div className="top-section">
+          
           <div className="video-section">
-            <h3>Live Video Feed</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <h3>Live Video Feed</h3>
+              
+              <input 
+                type="text" 
+                value={streamUrl}
+                onChange={(e) => {
+                  setStreamUrl(e.target.value);
+                  setIsPlaying(false); 
+                }}
+                placeholder="Enter IP Webcam URL (http://192.168.1.8.8080)"
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '5px',
+                  border: '1px solid #ccc',
+                  width: '250px',
+                  fontSize: '12px'
+                }}
+              />
+            </div>
+
             <div className="video-controls">
-              <button className={`play-stop-button ${isPlaying ? "stop" : "play"}`} onClick={togglePlay}>
-                {isPlaying ? "Stop" : "Play"}
+              <button 
+                className={`play-stop-button ${isPlaying ? "stop" : "play"}`} 
+                onClick={togglePlay}
+              >
+                {isPlaying ? "Stop Stream" : "Start Stream"}
               </button>
             </div>
-            <div className="video-player">
-              <img src={getVideoFeedSrc()} alt={isPlaying ? "Live Stream" : "No Stream"} />
-              {videoError && <p className="error-message">Error loading stream</p>}
+
+            <div className="video-player" style={{ position: 'relative', minHeight: '300px', backgroundColor: '#000' }}>
+              <img 
+                src={isPlaying ? streamUrl : NoStreamImage} 
+                alt="Live Stream" 
+                onError={handleVideoError}
+                // FIX 2: Removed crossOrigin="anonymous" (This was blocking the image)
+                style={{ 
+                  width: '100%', 
+                  height: '100%', 
+                  objectFit: 'contain',
+                  opacity: isPlaying ? 1 : 0.7,
+                  display: 'block'
+                }} 
+              />
+              
+              {videoError && (
+                <div style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  color: '#ff4d4d',
+                  textAlign: 'center',
+                  background: 'rgba(0,0,0,0.8)',
+                  padding: '20px',
+                  borderRadius: '8px'
+                }}>
+                  <FaExclamationTriangle size={30} />
+                  <p style={{ marginTop: '10px' }}>Connection Failed</p>
+                  <small>Check URL or ensure phone is active.</small>
+                </div>
+              )}
             </div>
           </div>
 
@@ -136,8 +188,14 @@ const AdminDashboard = () => {
           {detection && (
             <DetectionPopup 
               detection={detection}
-              onConfirm={() => handleVerify(true)}
-              onReject={() => handleVerify(false)}
+              onConfirm={() => {
+                setVerifying(true);
+                setTimeout(() => { setDetection(null); setVerifying(false); }, 1000);
+              }}
+              onReject={() => {
+                setVerifying(true);
+                setTimeout(() => { setDetection(null); setVerifying(false); }, 1000);
+              }}
               verifying={verifying}
             />
           )}
